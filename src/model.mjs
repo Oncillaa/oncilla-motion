@@ -2,9 +2,36 @@ export const VERSION = 1,
   LIMIT = 24,
   TYPES = ["text", "rect", "ellipse", "orbit", "meter", "image"],
   EASINGS = ["linear", "smooth", "in", "out", "hold"],
-  FONTS = ["display", "mono", "sans"];
+  FONTS = ["display", "mono", "sans"],
+  EDIT_RATES = [8, 12, 24, 30];
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export const round = (n) => Math.round(n * 1000) / 1000;
+const KEY_EPSILON = 0.00051;
+export const editRate = (rate) => EDIT_RATES.includes(rate) ? rate : 30;
+// Frame boundaries are calculated from integer frame numbers, never by
+// repeatedly adding rounded seconds. The duration remains reachable even
+// when the last partial frame ends between grid marks.
+export function snapTime(time, duration, rate) {
+  const fps = editRate(rate);
+  const t = clamp(time, 0, duration);
+  const frame = clamp(round(Math.round(t * fps) / fps), 0, duration);
+  return round(Math.abs(duration - t) < Math.abs(frame - t) ? duration : frame);
+}
+export function stepTime(time, duration, rate, direction) {
+  const fps = editRate(rate);
+  const t = clamp(time, 0, duration);
+  const frame = direction < 0
+    ? Math.ceil((t - KEY_EPSILON) * fps) - 1
+    : Math.floor((t + KEY_EPSILON) * fps) + 1;
+  return round(clamp(frame / fps, 0, duration));
+}
+export function neighborKey(layer, time, direction) {
+  if (!layer) return null;
+  const keys = layer.keys;
+  if (direction < 0)
+    return keys.findLast((k) => k.time < time - KEY_EPSILON) ?? null;
+  return keys.find((k) => k.time > time + KEY_EPSILON) ?? null;
+}
 const f = (v, lo, hi, d) =>
   typeof v === "number" && Number.isFinite(v) ? clamp(v, lo, hi) : d;
 const str = (v, max, d = "") => (typeof v === "string" ? v.slice(0, max) : d);
@@ -166,7 +193,8 @@ export function valueAt(layer, time) {
   let left = keys[0];
   for (let i = 1; i < keys.length; i++) {
     const right = keys[i];
-    if (time <= right.time) {
+    if (time === right.time) return { ...right };
+    if (time < right.time) {
       const p = easing(
         left.ease,
         clamp((time - left.time) / (right.time - left.time), 0, 1),
@@ -181,7 +209,7 @@ export function valueAt(layer, time) {
   return { ...left };
 }
 export function keyAt(layer, time) {
-  return layer.keys.find((k) => Math.abs(k.time - time) < 0.00051);
+  return layer.keys.find((k) => Math.abs(k.time - time) < KEY_EPSILON);
 }
 export function upsert(layer, time, patch = {}) {
   time = round(time);

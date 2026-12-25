@@ -9,6 +9,10 @@ import {
   valueAt,
   removeKey,
   moveKey,
+  editRate,
+  snapTime,
+  stepTime,
+  neighborKey,
   resizeTime,
   resizeCanvas,
   LIMIT,
@@ -64,6 +68,10 @@ let p = templates[0](),
   toastTimer,
   exporting = null,
   drag = null,
+  keyDrag = null,
+  historyBusy = false,
+  gridRate = editRate(Number(storage.get("timeline-rate"))),
+  gridSnap = storage.get("timeline-snap") === "yes",
   loadSerial = 0,
   lastSavedDocument = "",
   ready = false;
@@ -93,8 +101,8 @@ const selected = () => p.layers.find((l) => l.id === sel),
   fmt = (n) =>
     ("0" + Math.floor(n / 60)).slice(-2) +
     ":" +
-    (n % 60).toFixed(2).padStart(5, "0"),
-  trimnum = (n) => Number(n.toFixed(2)).toString(),
+    (n % 60).toFixed(3).padStart(6, "0"),
+  trimnum = (n) => Number(n.toFixed(3)).toString(),
   iconbutton = (s, t) => {
     const b = el("button", "tiny", s);
     b.type = "button";
@@ -135,33 +143,49 @@ function saveSoon() {
   clearTimeout(timer);
   timer = setTimeout(saveNow, 300);
 }
-function remember(snapshot = JSON.stringify(p)) {
-  if (history[history.length - 1] === snapshot) return;
-  history.push(snapshot);
-  historyBytes += snapshot.length;
+function currentView() {
+  return { sel, time, showBounds, prevTemplate };
+}
+function snapshot() {
+  return { document: JSON.stringify(p), view: currentView() };
+}
+function historyControls() {
+  $("#undo-btn").disabled = historyBusy || !history.length;
+  $("#redo-btn").disabled = historyBusy || !future.length;
+}
+function remember(entry = snapshot()) {
+  if (history.at(-1)?.document === entry.document) {
+    future = [];
+    historyControls();
+    return;
+  }
+  history.push(entry);
+  historyBytes += entry.document.length;
   while (
     history.length > 1 &&
     (history.length > 30 || historyBytes > historyMax)
   ) {
-    historyBytes -= history.shift().length;
+    historyBytes -= history.shift().document.length;
   }
   future = [];
+  historyControls();
 }
 function commit(action) {
-  const old = JSON.stringify(p);
+  if (historyBusy || keyDrag) return;
+  const old = snapshot();
   try {
     action();
   } catch (e) {
     toast(e.message);
     return;
   }
-  if (JSON.stringify(p) !== old) {
+  if (JSON.stringify(p) !== old.document) {
     remember(old);
     saveSoon();
   }
   drawAll();
 }
-async function restoreJSON(raw, rememberChange = false) {
+async function restoreJSON(raw, rememberChange = false, view = null) {
   const next = normalize(raw),
     seq = ++loadSerial;
   // Check total decoded footprint before constructing any Image, then decode
@@ -181,33 +205,49 @@ async function restoreJSON(raw, rememberChange = false) {
       ),
     );
   const bySource = new Map();
+  // Reuse already-decoded, validated images for undo/redo of edits to the
+  // same scene. Imported or changed bytes still use the normal decoder.
+  const previousImages = new Map(
+    p.layers.filter((l) => l.type === "image" && cache.has(l.id))
+      .map((l) => [l.src, cache.get(l.id)]),
+  );
   for (const src of unique) {
     if (loadSerial !== seq) return false;
-    bySource.set(src, await loadAsset(src));
+    bySource.set(src, previousImages.get(src) || await loadAsset(src));
   }
   const loaded = new Map(images.map((l) => [l.id, bySource.get(l.src)]));
   if (loadSerial !== seq) return false;
   if (rememberChange) remember();
+  keyDrag = null;
+  drag = null;
   p = next;
   cache = loaded;
-  sel = p.layers.at(-1)?.id ?? null;
-  time = 0;
-  showBounds = false;
+  sel = view && (view.sel === null || p.layers.some((l) => l.id === view.sel))
+    ? view.sel : (p.layers.at(-1)?.id ?? null);
+  time = view ? round(clamp(view.time, 0, p.duration)) : 0;
+  showBounds = !!view?.showBounds && sel !== null;
+  if (view) prevTemplate = view.prevTemplate;
   pause();
   drawAll();
   return true;
 }
 async function undo(isRedo = false) {
+  if (historyBusy || keyDrag || drag) return;
   const a = isRedo ? future : history,
     b = isRedo ? history : future;
   if (!a.length) return;
   const s = a[a.length - 1],
-    prev = JSON.stringify(p);
+    prev = snapshot();
+  pause();
+  historyBusy = true;
+  historyControls();
+  $("main").inert = true;
+  $("header").inert = true;
   try {
-    if (!(await restoreJSON(JSON.parse(s)))) return;
+    if (!(await restoreJSON(JSON.parse(s.document), false, s.view))) return;
     a.pop();
     b.push(prev);
-    historyBytes = history.reduce((n, x) => n + x.length, 0);
+    historyBytes = history.reduce((n, x) => n + x.document.length, 0);
     saveSoon();
     toast(
       isRedo
@@ -216,7 +256,24 @@ async function undo(isRedo = false) {
     );
   } catch (e) {
     toast(e.message);
+  } finally {
+    historyBusy = false;
+    $("main").inert = false;
+    $("header").inert = false;
+    historyControls();
   }
+}
+function preciseTime(t, bypassSnap = false) {
+  return gridSnap && !bypassSnap ? snapTime(t, p.duration, gridRate)
+    : round(clamp(t, 0, p.duration));
+}
+function precisionControls() {
+  const input = $("#playhead-input");
+  if (document.activeElement !== input) input.value = String(time);
+  $("#prev-frame").disabled = !!keyDrag || time <= 0;
+  $("#next-frame").disabled = !!keyDrag || time >= p.duration;
+  $("#prev-key").disabled = !!keyDrag || !neighborKey(selected(), time, -1);
+  $("#next-key").disabled = !!keyDrag || !neighborKey(selected(), time, 1);
 }
 function draw() {
   const ratio = p.width / p.height;
@@ -234,10 +291,13 @@ function draw() {
     canvas.width = rw;
     canvas.height = rh;
   }
-  render(ctx, p, time, cache);
-  if (showBounds && !playing) outline(ctx, p, selected(), time);
+  const scene = keyDrag?.previewProject || p;
+  render(ctx, scene, time, cache);
+  if (showBounds && !playing)
+    outline(ctx, scene, scene.layers.find((l) => l.id === sel), time);
   $("#timecode").textContent = fmt(time) + " / " + fmt(p.duration);
   $("#scrub").value = String(time);
+  precisionControls();
   $$(".cursor").forEach(
     (n) => (n.style.left = (time / p.duration) * 100 + "%"),
   );
@@ -294,6 +354,14 @@ function seek(t, update = true) {
     inspect();
   }
 }
+function stepFrame(direction) { seek(stepTime(time, p.duration, gridRate, direction)); }
+function seekKey(direction) {
+  const k = neighborKey(selected(), time, direction);
+  if (k) {
+    showBounds = true;
+    seek(k.time);
+  }
+}
 function select(id, bounds = true) {
   pause();
   sel = id;
@@ -348,6 +416,10 @@ function drawAll() {
           ? "2:3"
           : p.width + "×" + p.height;
   $("#scrub").max = p.duration;
+  $("#playhead-input").max = p.duration;
+  $("#grid-fps").value = String(gridRate);
+  $("#grid-snap").setAttribute("aria-pressed", String(gridSnap));
+  historyControls();
   $("#layer-count").textContent = p.layers.length + " " + tr("LAYERS", "СЛ.");
   stat();
   layerList();
@@ -383,6 +455,85 @@ function layerList() {
   $("#del-btn").disabled = i < 0;
   $("#add-btn").disabled = p.layers.length >= LIMIT;
 }
+function markerLabel(marker, layer, seconds) {
+  const title = layer.name + " · " + trimnum(seconds) + "s";
+  marker.title = title;
+  marker.setAttribute("aria-label", title);
+  marker.dataset.keyTime = String(seconds);
+}
+// A drag takes place on a small copy of the active layer's keyframes.
+// Neither autosave nor export can see partially-retimed keys. Only a
+// successful pointerup writes the time and creates one undo entry.
+function bindMarkerDrag(marker, track, layer, key) {
+  marker.onpointerdown = (e) => {
+    if (!ready || e.button !== 0 || e.isPrimary === false || keyDrag || drag || historyBusy)
+      return;
+    const width = track.getBoundingClientRect().width;
+    if (!width) return;
+    const cancelView = currentView();
+    pause();
+    sel = layer.id;
+    time = key.time;
+    showBounds = true;
+    const previewLayer = { ...layer, keys: layer.keys.map((k) => ({ ...k })) };
+    keyDrag = {
+      pointerId: e.pointerId, marker, layer, key,
+      from: key.time, project: p, startX: e.clientX, width,
+      previewLayer, previewKey: keyAt(previewLayer, key.time),
+      previewProject: { ...p, layers: p.layers.map((l) => l === layer ? previewLayer : l) },
+      old: snapshot(), cancelView, moved: false, blocked: false,
+    };
+    marker.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+    draw();
+  };
+  marker.onpointermove = updateKeyGesture;
+  marker.onpointerup = (e) => finishKeyGesture(e);
+  marker.onpointercancel = (e) => finishKeyGesture(e, true);
+  marker.onlostpointercapture = (e) => finishKeyGesture(e, true);
+}
+function updateKeyGesture(e) {
+  const d = keyDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  const dx = e.clientX - d.startX;
+  if (!d.moved && Math.abs(dx) < 5) return;
+  d.moved = true;
+  const to = preciseTime(d.from + dx / d.width * d.project.duration, e.altKey);
+  d.blocked = !moveKey(d.previewLayer, d.previewKey.time, to, d.project.duration);
+  d.marker.classList.add("dragging");
+  d.marker.classList.toggle("blocked", d.blocked);
+  d.marker.style.left = (to / d.project.duration) * 100 + "%";
+  markerLabel(d.marker, d.layer, to);
+  time = d.previewKey.time;
+  draw();
+}
+function finishKeyGesture(e, cancelled = false) {
+  const d = keyDrag;
+  if (!d || (e && e.pointerId !== d.pointerId)) return;
+  if (!cancelled && e) updateKeyGesture(e);
+  keyDrag = null;
+  if (e) e.stopPropagation();
+  if (d.project !== p || !p.layers.includes(d.layer) || d.key.time !== d.from) {
+    drawAll();
+    return;
+  }
+  if (cancelled) {
+    ({ sel, time, showBounds, prevTemplate } = d.cancelView);
+  } else {
+    sel = d.layer.id;
+    time = d.from;
+    showBounds = true;
+    if (d.moved && d.blocked)
+      toast(tr("Another key occupies that time.", "На этом времени уже есть ключ."));
+    else if (d.moved && d.previewKey.time !== d.from &&
+      moveKey(d.layer, d.from, d.previewKey.time, p.duration)) {
+      time = d.previewKey.time;
+      remember(d.old);
+      saveSoon();
+    }
+  }
+  drawAll();
+}
 function tracks() {
   const n = $("#tracks");
   n.replaceChildren();
@@ -401,7 +552,7 @@ function tracks() {
       const box = track.getBoundingClientRect();
       sel = l.id;
       showBounds = false;
-      seek(((e.clientX - box.left) / box.width) * p.duration);
+      seek(preciseTime(((e.clientX - box.left) / box.width) * p.duration, e.altKey));
       layerList();
     };
     for (const k of l.keys) {
@@ -410,8 +561,8 @@ function tracks() {
         "marker" +
           (sel === l.id && Math.abs(k.time - time) < 0.001 ? " selected" : ""),
       );
-      m.title = l.name + " · " + trimnum(k.time) + "s";
-      m.setAttribute("aria-label", m.title);
+      markerLabel(m, l, k.time);
+      m.dataset.keyLayer = l.id;
       m.style.left = (k.time / p.duration) * 100 + "%";
       m.onclick = (e) => {
         e.stopPropagation();
@@ -420,6 +571,7 @@ function tracks() {
         seek(k.time);
         layerList();
       };
+      bindMarkerDrag(m, track, l, k);
       track.append(m);
     }
     const cursor = el("div", "cursor");
@@ -615,7 +767,7 @@ function inspect() {
       "key-time",
       tr("Move this key · seconds", "Сдвинуть ключ · сек"),
       time,
-      { type: "number", min: 0, max: p.duration, step: 0.01 },
+      { type: "number", min: 0, max: p.duration, step: 0.001 },
       (newV) =>
         commit(() => {
           if (!moveKey(l, time, newV, p.duration)) {
@@ -636,8 +788,8 @@ function inspect() {
       "p",
       "smallhelp",
       tr(
-        "Transform edits set a key at the playhead. Select a diamond to retime it.",
-        "Изменение трансформации ставит ключ. Нажми на ромб, чтобы сдвинуть его.",
+        "Transform edits set a key at the playhead. Tap or drag a diamond along its track; enter seconds for exact retiming.",
+        "Изменение трансформации ставит ключ. Нажми или перетащи ромб по дорожке; для точности введи секунды.",
       ),
     ),
   );
@@ -798,12 +950,12 @@ function projectDialog() {
   );
   const rec = box(db, "dlgactions");
   button(rec, tr("↶ Undo", "↶ Отменить"), async () => {
-    await undo();
     dlg.close();
+    await undo();
   }).disabled = !history.length;
   button(rec, tr("↷ Redo", "↷ Вернуть"), async () => {
-    await undo(true);
     dlg.close();
+    await undo(true);
   }).disabled = !future.length;
 }
 function addDialog() {
@@ -1002,6 +1154,39 @@ function exportDialog() {
   );
 }
 const one = (q, fn) => ($(q).onclick = fn);
+one("#undo-btn", () => undo());
+one("#redo-btn", () => undo(true));
+one("#prev-frame", () => stepFrame(-1));
+one("#next-frame", () => stepFrame(1));
+one("#prev-key", () => seekKey(-1));
+one("#next-key", () => seekKey(1));
+one("#grid-snap", () => {
+  gridSnap = !gridSnap;
+  $("#grid-snap").setAttribute("aria-pressed", String(gridSnap));
+  storage.set("timeline-snap", gridSnap ? "yes" : "no");
+});
+$("#grid-fps").onchange = (e) => {
+  gridRate = editRate(Number(e.target.value));
+  storage.set("timeline-rate", String(gridRate));
+};
+const timeInput = $("#playhead-input");
+function applyPlayheadInput() {
+  const v = timeInput.valueAsNumber;
+  if (Number.isFinite(v) && timeInput.value.trim() !== "") seek(v);
+  timeInput.value = String(time);
+}
+timeInput.onfocus = () => {
+  pause();
+  tracks();
+  inspect();
+};
+timeInput.onchange = applyPlayheadInput;
+timeInput.onkeydown = (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    applyPlayheadInput();
+  }
+};
 one("#play", play);
 one("#rewind", () => seek(0));
 one("#loop", () => {
@@ -1066,7 +1251,7 @@ $("#template").onchange = (e) => {
 };
 $("#scrub").oninput = (e) => {
   showBounds = false;
-  seek(Number(e.target.value));
+  seek(preciseTime(Number(e.target.value)));
 };
 $("#import-file").onchange = async (e) => {
   const file = e.target.files[0];
@@ -1095,8 +1280,10 @@ $("#image-file").onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
+  const request = loadSerial;
   try {
     const { img, src } = await rasterFile(file);
+    if (request !== loadSerial || historyBusy) return;
     commit(() => {
       if (p.layers.length >= LIMIT) throw Error("24 layers max");
       if (
@@ -1138,7 +1325,7 @@ function point(e) {
   };
 }
 canvas.onpointerdown = (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || keyDrag || historyBusy || !ready || drag) return;
   const pt = point(e),
     l = [...p.layers].reverse().find((x) => hit(ctx, x, pt, time));
   if (!l) {
@@ -1156,7 +1343,7 @@ canvas.onpointerdown = (e) => {
     pt,
     x: v.x,
     y: v.y,
-    old: JSON.stringify(p),
+    old: snapshot(),
     moved: false,
   };
   canvas.setPointerCapture(e.pointerId);
@@ -1193,27 +1380,36 @@ document.addEventListener("keydown", (e) => {
   if (
     dlg.open ||
     !ready ||
+    keyDrag ||
+    drag ||
+    historyBusy ||
     e.altKey ||
-    e.target.matches("input,textarea,select,button,[contenteditable=true]")
+    e.target.matches?.("input,textarea,select,[contenteditable=true]")
   )
     return;
   const key = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && key === "z") {
+  if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
     e.preventDefault();
-    undo(e.shiftKey);
+    undo(key === "y" || e.shiftKey);
     return;
   }
   if (e.ctrlKey || e.metaKey) return;
   if (key === " ") {
+    // Let Space activate a focused native button; the global transport
+    // shortcut applies when focus is on the workspace itself.
+    if (e.target.matches?.("button,a")) return;
     e.preventDefault();
     play();
   } else if (key === "arrowleft" || key === "arrowright") {
     e.preventDefault();
-    seek(time + (key === "arrowleft" ? -1 : 1) * (e.shiftKey ? 0.5 : 1 / 30));
+    const direction = key === "arrowleft" ? -1 : 1;
+    if (e.shiftKey) seek(time + direction * 0.5);
+    else stepFrame(direction);
   } else if (key === "k") $("#key-add").click();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    if (keyDrag) finishKeyGesture(null, true);
     if (playing) {
       pause();
       tracks();

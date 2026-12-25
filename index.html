@@ -176,10 +176,16 @@
                 <i>03</i
                 ><span data-en="Timeline" data-ru="Монтаж">Timeline</span>
               </h2>
-              <button class="keyadd" id="key-add">
-                <b>◆</b>
-                <span data-en="Add key" data-ru="Поставить ключ">Add key</span>
-              </button>
+              <div class="timeline-actions">
+                <div class="history-tools" role="group" data-pair="Editing history|История редактирования">
+                  <button class="tiny" id="undo-btn" disabled data-pair="Undo last edit (Ctrl/Cmd+Z)|Отменить последнее изменение (Ctrl/Cmd+Z)">↶</button>
+                  <button class="tiny" id="redo-btn" disabled data-pair="Redo last edit (Ctrl/Cmd+Shift+Z)|Повторить изменение (Ctrl/Cmd+Shift+Z)">↷</button>
+                </div>
+                <button class="keyadd" id="key-add">
+                  <b>◆</b>
+                  <span data-en="Add key" data-ru="Поставить ключ">Add key</span>
+                </button>
+              </div>
             </div>
             <div class="scrubrow">
               <label
@@ -196,6 +202,27 @@
                 step=".001"
                 value="1.25"
               />
+            </div>
+            <div class="precision-tools">
+              <div class="precision-time">
+                <label for="playhead-input" class="micro" data-en="SECONDS" data-ru="СЕКУНДЫ">SECONDS</label>
+                <input id="playhead-input" type="number" min="0" max="4" step="0.001" value="1.25" inputmode="decimal" />
+              </div>
+              <div class="precision-grid">
+                <select id="grid-fps" data-pair="Timeline editing frame rate (does not change export FPS)|Частота кадров монтажа (не меняет FPS экспорта)">
+                  <option value="8">8 FPS</option><option value="12">12 FPS</option>
+                  <option value="24">24 FPS</option><option value="30" selected>30 FPS</option>
+                </select>
+                <button id="grid-snap" aria-pressed="false" data-pair="Snap dragged keys and playhead to the frame grid|Привязать перетаскивание и курсор к сетке кадров">
+                  <span data-en="Snap" data-ru="Сетка">Snap</span>
+                </button>
+              </div>
+              <div class="precision-nav" role="group" data-pair="Navigate frames and keys|Переход по кадрам и ключам">
+                <button id="prev-key" class="tiny" data-pair="Previous key in selected layer|Предыдущий ключ выбранного слоя">‹◆</button>
+                <button id="prev-frame" class="tiny" data-pair="Previous frame (←)|Предыдущий кадр (←)">←</button>
+                <button id="next-frame" class="tiny" data-pair="Next frame (→)|Следующий кадр (→)">→</button>
+                <button id="next-key" class="tiny" data-pair="Next key in selected layer|Следующий ключ выбранного слоя">◆›</button>
+              </div>
             </div>
             <div class="trackrow tickrow">
               <div></div>
@@ -216,11 +243,11 @@
         </aside>
       </div>
       <div class="shortcut-strip">
-        <span>ONCILLA MOTION <b>/</b> 1.0</span
+        <span>ONCILLA MOTION <b>/</b> 1.1</span
         ><span
-          data-en="SPACE  Play    ·    ← →  Step    ·    K  Keyframe"
-          data-ru="ПРОБЕЛ  Старт    ·    ← →  Шаг    ·    K  Ключ"
-          >SPACE Play · ← → Step · K Keyframe</span
+          data-en="SPACE  Play    ·    ← →  Frame    ·    K  Keyframe"
+          data-ru="ПРОБЕЛ  Старт    ·    ← →  Кадр    ·    K  Ключ"
+          >SPACE Play · ← → Frame · K Keyframe</span
         >
       </div>
     </main>

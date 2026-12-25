@@ -1,7 +1,7 @@
 // One cache per installation path. Never remove another local app's cache.
 const base = new URL("./", self.location.href).href,
   prefix = "oncilla-motion:" + base + ":",
-  cacheName = prefix + "v1.0.3";
+  cacheName = prefix + "v1.1.0";
 const shell = [
   "./",
   "./index.html",

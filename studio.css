@@ -983,3 +983,51 @@ dialog{background:#222326;border-color:#5c5f68;border-radius:3px}
 @media(max-width:760px){.projectbar{margin-bottom:9px}.projectbar h1{font-size:clamp(24px,6.6vw,32px)}.projectbar .crumb{letter-spacing:.05em}.monitor>.sect{margin-bottom:8px}.phone-nav a{border-radius:2px;color:#c6cef2;border-color:#55565f}.brand i{letter-spacing:-.4px}}
 /* Small engraved brass-paper index plates, distinct from interactive controls. */
 .sect h2 i{background:#d8d3c7;color:#27272c;border:0;border-radius:1px;min-width:24px;padding:3px 4px;line-height:1;text-align:center}
+
+/* Precision controls retain the original studio palette and compact layout. */
+.timeline-actions,
+.history-tools,
+.precision-tools,
+.precision-time,
+.precision-grid,
+.precision-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.timeline-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.precision-tools {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--rim);
+  margin-bottom: 4px;
+}
+.precision-time { gap: 6px; }
+.precision-time #playhead-input {
+  width: 74px;
+  min-height: 28px;
+  padding: 5px 6px;
+  font: 11px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.precision-grid select { min-height: 28px; padding: 4px 6px; font-size: 11px; }
+#grid-snap { min-height: 28px; padding: 4px 7px; font-size: 11px; }
+#grid-snap[aria-pressed="true"] { border-color: #9fb6fa; color: #d3ddff; background: #2b344b; }
+.precision-nav { margin-inline-start: auto; }
+.precision-nav .tiny { min-width: 28px; font-size: 12px; }
+.track .marker { cursor: grab; touch-action: pan-y; }
+.track .marker.dragging { cursor: grabbing; z-index: 4; }
+.marker.dragging::before { width: 9px; height: 9px; background: #efe2c4; }
+.marker.dragging.blocked::before { background: transparent; border: 1px solid #efe2c4; }
+@media(max-width:760px){
+  .precision-tools { gap: 7px 8px; }
+  .precision-nav { margin-inline-start: 0; }
+  .precision-time #playhead-input, .precision-grid select, #grid-snap,
+  .history-tools .tiny, .precision-nav .tiny { min-height: 36px; }
+  .precision-nav .tiny { min-width: 38px; }
+  .history-tools .tiny { min-width: 34px; }
+  .timeline-actions .keyadd { min-height: 36px; }
+  .timeline-actions { gap: 3px; }
+  .timeline-actions .keyadd { padding-inline: 5px; }
+}
