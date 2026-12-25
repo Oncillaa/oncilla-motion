@@ -1,0 +1,141 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { templates } from "../src/templates.mjs";
+import {
+  normalize,
+  easing,
+  upsert,
+  keyAt,
+  valueAt,
+  removeKey,
+  resizeTime,
+  resizeCanvas,
+  createLayer,
+} from "../src/model.mjs";
+import { rasterInfo } from "../src/raster.mjs";
+for (const [i, t] of templates.entries())
+  test("example " + (i + 1) + " validates and roundtrips", () => {
+    const p = t();
+    assert.deepEqual(normalize(JSON.parse(JSON.stringify(p))), p);
+    assert.equal(new Set(p.layers.map((x) => x.id)).size, p.layers.length);
+  });
+test("ease endpoints and interpolation", () => {
+  for (const t of ["hold", "linear", "smooth", "in", "out"]) {
+    assert.equal(easing(t, 0), 0);
+    assert.equal(easing(t, 1), 1);
+  }
+  const l = createLayer();
+  l.keys[0].ease = "linear";
+  upsert(l, 2, { x: 880, rotation: 90 });
+  assert.equal(valueAt(l, 1).x, 680);
+  assert.equal(valueAt(l, 1).rotation, 45);
+  assert.equal(valueAt(l, 9).x, 880);
+  assert.equal(valueAt(l, -1).x, 480);
+});
+test("one frame, update and deletion rules", () => {
+  let l = createLayer();
+  upsert(l, 1, { x: 23 });
+  upsert(l, 1, { y: 42 });
+  assert.equal(l.keys.length, 2);
+  assert.equal(keyAt(l, 1).x, 23);
+  assert.equal(removeKey(l, 0), true);
+  assert.equal(removeKey(l, 1), false);
+});
+test("resize timeline preserves endpoint and order", () => {
+  const p = templates[0]();
+  resizeTime(p, 1);
+  assert.equal(p.layers[0].keys.at(-1).time, 1);
+  assert.deepEqual(normalize(p), p);
+});
+test("resize stage transforms and roundtrip", () => {
+  const p = templates[0](),
+    l = p.layers[0],
+    x = l.keys[0].x;
+  resizeCanvas(p, 720, 1280);
+  assert.ok(Math.abs(l.keys[0].x - (x * 720) / 1280) < 0.001);
+  assert.doesNotThrow(() => normalize(p));
+});
+test("reject hostile, excessive and malformed project inputs", () => {
+  for (const f of [
+    (p) => (p.version = 9),
+    (p) => (p.width = 999999),
+    (p) => (p.duration = Infinity),
+    (p) => p.layers.push(p.layers[0]),
+    (p) => (p.layers[0].keys[0].x = NaN),
+    (p) => p.layers[0].keys.push({ ...p.layers[0].keys[0] }),
+    (p) => (p.layers[0].id = "a/<img"),
+    (p) => (p.layers[0].type = "script"),
+    (p) => {
+      p.layers[0].type = "image";
+      p.layers[0].src = "https://invalid.invalid/no.png";
+    },
+    (p) => {
+      p.layers[0].type = "image";
+      p.layers[0].src = "data:image/svg+xml;base64,c2NyaXB0";
+    },
+  ]) {
+    const p = templates[0]();
+    f(p);
+    assert.throws(() => normalize(p));
+  }
+});
+test("normalization strips arbitrary metadata and clamps extreme transforms", () => {
+  const p = templates[0]();
+  p.private = "do not keep";
+  p.layers[0].keys[0].opacity = 3;
+  const v = normalize(p);
+  assert.ok(!("private" in v));
+  assert.equal(v.layers[0].keys[0].opacity, 1);
+});
+test("PNG header validates max dimensions ahead of decoding", () => {
+  const b = Buffer.from(
+    "89504e470d0a1a0a0000000d494844520000004000000030080200000000000000",
+    "hex",
+  );
+  assert.deepEqual(rasterInfo(b), { width: 64, height: 48, mime: "image/png" });
+  b[16] = 255;
+  assert.throws(() => rasterInfo(b));
+});
+test("JPEG and WebP headers validate; unsupported input rejected", () => {
+  const b = Buffer.from("ffd8ffc0000b08002000300300000000ff", "hex");
+  assert.deepEqual(rasterInfo(b), {
+    width: 48,
+    height: 32,
+    mime: "image/jpeg",
+  });
+  let w = Buffer.alloc(30);
+  w.write("RIFF", 0);
+  w.write("WEBPVP8X", 8);
+  w[24] = 39;
+  w[27] = 59;
+  assert.deepEqual(rasterInfo(w), {
+    width: 40,
+    height: 60,
+    mime: "image/webp",
+  });
+  assert.throws(() => rasterInfo(Buffer.from("<svg></svg>")));
+});
+test("retime moves a single key without collision or dupe", async () => {
+  const { moveKey } = await import("../src/model.mjs");
+  const l = templates[0]().layers[0];
+  assert.equal(moveKey(l, 0, 2.2, 4), false);
+  assert.equal(moveKey(l, 0, 7, 4), false);
+  assert.equal(moveKey(l, 0, 0.4, 4), true);
+  assert.equal(keyAt(l, 0.4).time, 0.4);
+});
+
+test("animated WebP and PNG headers are rejected before the browser decodes them", () => {
+  const w = Buffer.alloc(30);
+  w.write("RIFF", 0);
+  w.write("WEBPVP8X", 8);
+  w[20] = 2;
+  assert.throws(() => rasterInfo(w));
+  const p = Buffer.alloc(45);
+  p.writeUInt32BE(0x89504e47, 0);
+  p.write("IHDR", 12);
+  p.writeUInt32BE(13, 8);
+  p.writeUInt32BE(16, 16);
+  p.writeUInt32BE(16, 20);
+  p.write("acTL", 37);
+  assert.throws(() => rasterInfo(p));
+});

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <meta name="theme-color" content="#11151d" />
+    <meta
+      name="description"
+      content="A local-first motion studio for silent product films, release cards and animated GitHub demos."
+    />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./studio.css" />
+    <title>Oncilla Motion — Studio</title>
+  </head>
+  <body>
+    <a
+      class="skip"
+      href="#preview"
+      data-en="Skip to preview"
+      data-ru="К просмотру"
+      >Skip to preview</a
+    >
+    <header>
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 36 36">
+          <path d="M4 23 14 7h8L12 23zm11 6L25 13h7L22 29z" /></svg
+        ><strong>Oncilla <i>Motion</i></strong
+        ><span>STUDIO</span>
+      </div>
+      <div class="top-actions">
+        <button id="lang" aria-label="Switch language">RU</button
+        ><button id="project-btn" class="withicon">
+          <span class="ic">▤</span
+          ><span data-en="Project" data-ru="Проект">Project</span></button
+        ><button id="export-btn" class="primary">
+          <span class="ic">↗</span
+          ><span data-en="Export" data-ru="Экспорт">Export</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="projectbar">
+        <div>
+          <div class="crumb">
+            <span class="statusdot"></span
+            ><span data-en="LOCAL WORKSPACE" data-ru="ЛОКАЛЬНАЯ СТУДИЯ"
+              >LOCAL WORKSPACE</span
+            ><b>/</b> MOTION 01
+          </div>
+          <h1 id="workspace-name"></h1>
+        </div>
+        <div class="projmeta">
+          <span id="format-meta"></span><span class="vsep"></span
+          ><span id="save-status" role="status"></span>
+        </div>
+      </div>
+      <nav class="phone-nav" aria-label="Studio sections">
+        <a href="#preview" data-en="Monitor" data-ru="Просмотр">Monitor</a
+        ><a href="#timeline" data-en="Timeline" data-ru="Ключи">Timeline</a
+        ><a href="#layerspanel" data-en="Layers" data-ru="Слои">Layers</a
+        ><a href="#inspectpanel" data-en="Inspector" data-ru="Параметры"
+          >Inspector</a
+        >
+      </nav>
+      <div class="studio">
+        <aside class="pane left" id="layerspanel">
+          <div class="sect">
+            <h2><i>01</i><span data-en="Scene" data-ru="Сцена">Scene</span></h2>
+            <span class="micro" id="layer-count"></span>
+          </div>
+          <label
+            class="micro lower"
+            for="template"
+            data-en="STARTING POINT"
+            data-ru="ШАБЛОН"
+            >STARTING POINT</label
+          ><select id="template" class="wide"></select>
+          <div class="sect layers-head">
+            <h3 data-en="Layer stack" data-ru="Слои">Layer stack</h3>
+            <button
+              class="tiny icon"
+              id="add-btn"
+              data-pair="Add a layer|Добавить слой"
+            >
+              ＋
+            </button>
+          </div>
+          <div id="layer-list"></div>
+          <div class="stack-actions">
+            <button id="up-btn" class="tiny" data-pair="Raise layer|Слой выше">
+              ↑</button
+            ><button
+              id="down-btn"
+              class="tiny"
+              data-pair="Lower layer|Слой ниже"
+            >
+              ↓</button
+            ><button
+              id="clone-btn"
+              class="tiny"
+              data-pair="Duplicate layer|Дублировать слой"
+            >
+              ⧉</button
+            ><button
+              id="del-btn"
+              class="tiny"
+              data-pair="Delete layer|Удалить слой"
+            >
+              ×
+            </button>
+          </div>
+          <div class="local-note">
+            <span class="statusdot"></span>
+            <div>
+              <b data-en="On this device" data-ru="На устройстве"
+                >On this device</b
+              ><small
+                data-en="No account. No uploads."
+                data-ru="Без аккаунта и загрузки в сеть."
+                >No account. No uploads.</small
+              >
+            </div>
+          </div>
+        </aside>
+        <div class="center">
+          <section class="pane monitor" id="preview" tabindex="-1">
+            <div class="sect">
+              <h2>
+                <i>02</i
+                ><span data-en="Monitor" data-ru="Просмотр">Monitor</span>
+              </h2>
+              <span class="micro live"><span></span> LIVE</span>
+            </div>
+            <div class="mat">
+              <canvas
+                id="canvas"
+                width="1280"
+                height="720"
+                aria-label="Animation preview"
+              ></canvas>
+            </div>
+            <div class="transport">
+              <div class="transport-left">
+                <button
+                  class="rbutton"
+                  id="rewind"
+                  data-pair="Go to start|В начало"
+                >
+                  ↤</button
+                ><button
+                  class="play"
+                  id="play"
+                  data-pair="Play / pause|Старт / пауза"
+                >
+                  ▶</button
+                ><button
+                  class="rbutton"
+                  id="loop"
+                  aria-pressed="true"
+                  data-pair="Loop preview|Зациклить"
+                >
+                  ↻
+                </button>
+              </div>
+              <span class="time" id="timecode"></span
+              ><span class="ratio" id="ratio"></span>
+            </div>
+          </section>
+          <section class="pane timeline" id="timeline">
+            <div class="sect">
+              <h2>
+                <i>03</i
+                ><span data-en="Timeline" data-ru="Монтаж">Timeline</span>
+              </h2>
+              <button class="keyadd" id="key-add">
+                <b>◆</b>
+                <span data-en="Add key" data-ru="Поставить ключ">Add key</span>
+              </button>
+            </div>
+            <div class="scrubrow">
+              <label
+                for="scrub"
+                class="micro"
+                data-en="PLAYHEAD"
+                data-ru="КУРСОР"
+                >PLAYHEAD</label
+              ><input
+                id="scrub"
+                type="range"
+                min="0"
+                max="4"
+                step=".001"
+                value="1.25"
+              />
+            </div>
+            <div class="trackrow tickrow">
+              <div></div>
+              <div id="ticks"></div>
+            </div>
+            <div id="tracks"></div>
+          </section>
+        </div>
+        <aside class="pane right" id="inspectpanel">
+          <div class="sect">
+            <h2>
+              <i>04</i
+              ><span data-en="Inspector" data-ru="Параметры">Inspector</span>
+            </h2>
+            <span class="micro">FX</span>
+          </div>
+          <div id="inspector"></div>
+        </aside>
+      </div>
+      <div class="shortcut-strip">
+        <span>ONCILLA MOTION <b>/</b> 1.0</span
+        ><span
+          data-en="SPACE  Play    ·    ← →  Step    ·    K  Keyframe"
+          data-ru="ПРОБЕЛ  Старт    ·    ← →  Шаг    ·    K  Ключ"
+          >SPACE Play · ← → Step · K Keyframe</span
+        >
+      </div>
+    </main>
+    <dialog id="dialog">
+      <form method="dialog" class="dlghead">
+        <div class="crumb">ONCILLA / MOTION</div>
+        <button class="tiny" aria-label="Close / Закрыть">×</button>
+      </form>
+      <div id="dialogbody"></div>
+    </dialog>
+    <input
+      id="import-file"
+      hidden
+      type="file"
+      accept=".json,application/json"
+    /><input
+      id="image-file"
+      hidden
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+    />
+    <div role="status" id="toast"></div>
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>
