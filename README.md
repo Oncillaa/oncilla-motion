@@ -11,7 +11,7 @@
 ## Make your first clip
 
 1. Open **Orbital / Release film**. Click **Headline** and replace its text in the inspector. Or use **Project → Start a blank project**.
-2. Scrub to a different time. Drag a layer on the canvas or change its position, scale, rotation or opacity. Motion inserts a key at that time. A diamond selects an existing key; **Move this key** changes its time.
+2. Scrub or enter seconds (three decimals). Drag a layer on the canvas or change its position, scale, rotation or opacity. Motion inserts a key at that time. Tap a diamond to select it, drag it sideways to retime it, or use **Move this key** for an exact time.
 3. Set the outgoing easing, then press **Play**. A hold key is useful for snapping in a new state instead of drifting toward it.
 4. **Export → Render & download** saves a still PNG, a ZIP of PNG frames or a silent WebM when available. **Project → Save JSON** saves the editable source, including images. JSON and a rendered movie are different deliverables.
 
@@ -23,11 +23,18 @@
 | --- | --- |
 | Scene | Blank composition or three original examples; title, duration, background, technical grid, landscape/square/portrait formats. |
 | Layers | Multiline text with three styles, rectangles, ellipses, generated wireframe orbits and wave meters, or your own raster images. Reorder, duplicate, hide, delete, rename. |
-| Timeline | Independent transform tracks, five outgoing curves, add/remove/retime keys, pointer positioning, scrub, play, loop, undo and redo. |
+| Timeline | Independent transform tracks, five outgoing curves, mouse/touch keyframe dragging, exact seconds, optional frame snapping (8/12/24/30 FPS), previous/next frame and key, scrub, play, loop. |
+| History | Visible undo/redo buttons restore the project, selected layer and playhead. A completed key drag counts as one edit; cancelling or hitting an occupied time changes nothing. |
 | Output | Embedded-source JSON, current-frame PNG, deterministic PNG sequence ZIP with frame manifest, optional silent WebM. |
 | Devices | Russian and English UI, responsive desktop studio and touch-friendly stacked controls. On narrow screens the jump links take you directly to the timeline, layers or inspector. |
 
-**Shortcuts** (when not editing a field): Space to play/pause, ←/→ to step 1/30 s, Shift+←/→ for 0.5 s, K to set a key, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z for undo/redo.
+### Precision Timeline · 1.1
+
+- **Seconds** accepts a local playhead position to the millisecond. **FPS** sets the editing grid and frame navigation; **Snap** optionally aligns pointer gestures to the nearest grid mark. Exact typed values and clicks on existing keys remain unchanged. Editing FPS never changes the independently selected export FPS.
+- **‹◆ / ◆›** jump to keys in the selected layer. **← / →** move to the adjacent frame without accumulating rounding drift. Drag a key horizontally with a mouse or touch; a collision leaves both keys unchanged. A vertical swipe on the track can still scroll a phone page.
+- **↶ / ↷** undo or redo near the timeline. This works with existing project JSON files; the document format stays at version 1. The editing rate and Snap are optional local browser preferences, not extra document fields.
+
+**Shortcuts** (when not editing a field): Space on the workspace to play/pause, ←/→ for the previous/next frame at the chosen editing FPS, Shift+←/→ for 0.5 s, K to set a key, Ctrl/Cmd+Z for undo and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y for redo.
 
 <details><summary>Mobile screenshot · Russian interface</summary>
 
@@ -60,8 +67,10 @@ No `npm install` is necessary. A static HTTPS server also works: keep `index.htm
 - `src/render.mjs`: the same Canvas2D renderer for preview and output. Editor outlines are deliberately separate.
 - `src/raster.mjs`: local raster intake; `src/export.mjs`: PNG, PNG sequences and feature-detected WebM; `src/app.mjs`: UI, history and persistence.
 - `npm test`: model and export tests, including malformed imports, key interpolation, checksums and limits.
-- Optional browser tests: install Python Playwright, Pillow and its Chromium, then run `python tests/studio_browser.py` and `python tests/export_browser.py`. Set `CHROMIUM_PATH` to an existing browser if needed. With ffprobe/ffmpeg available the export suite also inspects and decodes the video. `--screenshots` on the studio test regenerates the UI screenshots.
+- Optional browser tests: install Python Playwright, Pillow and its Chromium, then run `python tests/studio_browser.py`, `python tests/precision_browser.py` and `python tests/export_browser.py`. Set `CHROMIUM_PATH` to an existing browser if needed. With ffprobe/ffmpeg available the export suite also inspects and decodes the video. `--artifacts <directory>` on the precision test writes fresh screenshots and a verified frame ZIP without overwriting the original product imagery.
 
 Verified in Chromium at 1440×900, 390×844 and 320×680, including nested hosting, edits, portable project round-trip, image import, undo/redo, a network-disabled reopen and real downloads. Mobile checks use emulated viewports, not physical hardware. The GIF above was made from an actual exported frame sequence; it is a README preview, **not an export option**.
+
+The optional upgrade regression can also be run against the exact earlier 1.0 checkout: `python tests/upgrade_browser.py --previous /path/to/old/source`. It loads a saved project with local raster art and custom keys, upgrades the cached editor without clearing browser storage, then verifies source JSON and an offline PNG download.
 
 [MIT license](LICENSE). All included example art is generated from code in this repository.

@@ -11,6 +11,11 @@ import {
   resizeTime,
   resizeCanvas,
   createLayer,
+  snapTime,
+  stepTime,
+  editRate,
+  EDIT_RATES,
+  neighborKey,
 } from "../src/model.mjs";
 import { rasterInfo } from "../src/raster.mjs";
 for (const [i, t] of templates.entries())
@@ -122,6 +127,60 @@ test("retime moves a single key without collision or dupe", async () => {
   assert.equal(moveKey(l, 0, 7, 4), false);
   assert.equal(moveKey(l, 0, 0.4, 4), true);
   assert.equal(keyAt(l, 0.4).time, 0.4);
+});
+
+test("exact key boundaries expose the outgoing curve, including a hold", () => {
+  const l = createLayer();
+  l.keys[0].ease = "hold";
+  upsert(l, 1, { x: 880, ease: "out" });
+  upsert(l, 2, { x: 680, ease: "in" });
+  assert.equal(valueAt(l, 0.999).x, 480);
+  assert.equal(valueAt(l, 1).x, 880);
+  assert.equal(valueAt(l, 1).ease, "out");
+  assert.equal(valueAt(l, 1.001).ease, "out");
+  assert.equal(valueAt(l, 2).ease, "in");
+});
+test("frame stepping uses integer indices without cumulative drift", () => {
+  for (const fps of EDIT_RATES) {
+    let t = 0;
+    for (let frame = 1; frame <= fps * 6; frame++) {
+      t = stepTime(t, 6, fps, 1);
+      assert.equal(t, Math.round(frame / fps * 1000) / 1000);
+    }
+    assert.equal(t, 6);
+    for (let frame = fps * 6 - 1; frame >= 0; frame--) {
+      t = stepTime(t, 6, fps, -1);
+      assert.equal(t, Math.round(frame / fps * 1000) / 1000);
+    }
+    assert.equal(t, 0);
+  }
+});
+test("off-grid playhead moves to the adjacent grid line and partial end", () => {
+  assert.equal(stepTime(1.021, 4, 30, 1), 1.033);
+  assert.equal(stepTime(1.021, 4, 30, -1), 1);
+  assert.equal(stepTime(1, 1.015, 30, 1), 1.015);
+  assert.equal(stepTime(1.015, 1.015, 30, -1), 1);
+  assert.equal(stepTime(0, 4, 30, -1), 0);
+  assert.equal(stepTime(4, 4, 30, 1), 4);
+});
+test("optional snap uses the nearest mark and preserves the partial endpoint", () => {
+  assert.equal(editRate(NaN), 30);
+  assert.equal(editRate(300), 30);
+  assert.equal(snapTime(1.155, 4, 8), 1.125);
+  assert.equal(snapTime(1.16, 4, 24), 1.167);
+  assert.equal(snapTime(1.014, 1.015, 30), 1.015);
+  assert.equal(snapTime(-2, 4, 30), 0);
+  assert.equal(snapTime(9, 4, 30), 4);
+});
+test("neighbor key navigation is strict and stays in the selected layer", () => {
+  const l = createLayer();
+  for (const t of [0.033, 0.034, 2.155]) upsert(l, t);
+  assert.equal(neighborKey(l, 0.033, 1).time, 0.034);
+  assert.equal(neighborKey(l, 0.033, -1).time, 0);
+  assert.equal(neighborKey(l, 0.0335, 1).time, 2.155);
+  assert.equal(neighborKey(l, 0, -1), null);
+  assert.equal(neighborKey(l, 3, 1), null);
+  assert.equal(neighborKey(undefined, 0, 1), null);
 });
 
 test("animated WebP and PNG headers are rejected before the browser decodes them", () => {
