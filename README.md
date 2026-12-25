@@ -1,3 +1,5 @@
+![Oncilla Motion — Oncilla Digital Archive, illustrative cover](docs/brand/cover.jpg)
+
 # Oncilla Motion
 
 **A local-first animation editor for short release films, screenshots and product updates.** Compose a scene, set keyframes and render a silent WebM or a frame-accurate PNG sequence. No sign-in, API key, build step or runtime dependency.

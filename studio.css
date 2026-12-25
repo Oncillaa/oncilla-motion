@@ -929,3 +929,57 @@ dialog::backdrop {
   width: 100%;
   font-size: 12px;
 }
+
+/* Monolith Studio — neutral workspace; the scene retains its original colors. */
+:root {
+  --bg:#101113;--panel:#1a1b1e;--rim:#3e4045;--sub:#b1b3bb;--dim:#a1a1aa;
+  --fg:#f2efe9;--blue:#a9bbff;
+}
+body{background:var(--bg)}
+header{background:#151618;border-bottom-color:#46474d}
+.brand svg{fill:#b5c0ef}
+.brand strong{font-weight:660}
+.brand i{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-style:italic;letter-spacing:-.7px}
+.brand span,.ratio{border-radius:2px;border-color:#505259;color:#c2beb6;letter-spacing:.12em}
+button{border-radius:3px;background:#25262b;border-color:#464952}
+button:hover{background:#34353b;border-color:#666d82}
+.primary{background:#3657ce;color:#fff;border-color:#6e84ee;box-shadow:inset 0 1px 0 #ffffff20}
+.primary:hover{background:#4b6cdd}
+.projectbar{border-bottom:1px solid #424349;margin-bottom:14px}
+.projectbar h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:-.04em;font-size:clamp(25px,2.7vw,39px)}
+.crumb{color:#c2bfb7;letter-spacing:.13em}
+.projmeta{color:#c2bfb7}
+.pane{border-radius:2px;box-shadow:0 8px 24px #0003}
+.left,.right{background:#1b1c20}
+.sect h2,.sect h3{letter-spacing:-.025em;font-weight:600}
+.sect h2 i{font-size:10px;color:#c7c9d1;border-right:1px solid #51535b;padding-right:8px;letter-spacing:.05em}
+.monitor>.sect,.timeline>.sect,.left>.sect:first-child,.right>.sect:first-child{padding-bottom:10px;border-bottom:1px solid var(--rim)}
+.monitor>.sect{margin-bottom:11px}
+.micro,.eyebrow{color:#b8b5ae}
+input:not([type="range"]):not([type="checkbox"]),textarea,select{background:#131416;border-color:#484a52;border-radius:2px}
+.layer{border-radius:2px}
+.layer[data-selected="true"]{background:#2b3247;border-color:#5d6e9a;box-shadow:inset 2px 0 #a6b8ff}
+.lt,.live{color:#b7c5ff}
+.layer .pick{font-weight:540}
+.eye,.rbutton{background:transparent}
+.local-note{color:#c1bcb4}
+.mat{background:#0d0e10;border-color:#54555a;box-shadow:0 0 0 3px #101114}
+.monitor{background:#1c1d20}
+.play{background:#b4c1f3;color:#171c2c}
+.play:hover{background:#d6deff}
+.time{color:#e6e2d9}
+.timeline{background:#1a1b1e}
+.track{border-color:#393c45;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),#454650 calc(25% - 1px),#454650 25%)}
+.trackrow.active .track{background-color:#2b344b}
+.trackrow.active .trackname{color:#bdcbff}
+.marker::before{background:#b4b8c1}
+.active .marker::before{background:#a8bcff}
+.marker.selected::before{background:#efe2c4}
+.cursor{background:#a8bbff}
+#ticks,.trackname{color:#bfbab2}
+.inspect-title{color:#e4dfd6}
+dialog{background:#222326;border-color:#5c5f68;border-radius:3px}
+#toast{background:#33353d;border-color:#68748e;border-radius:3px}
+@media(max-width:760px){.projectbar{margin-bottom:9px}.projectbar h1{font-size:clamp(24px,6.6vw,32px)}.projectbar .crumb{letter-spacing:.05em}.monitor>.sect{margin-bottom:8px}.phone-nav a{border-radius:2px;color:#c6cef2;border-color:#55565f}.brand i{letter-spacing:-.4px}}
+/* Small engraved brass-paper index plates, distinct from interactive controls. */
+.sect h2 i{background:#d8d3c7;color:#27272c;border:0;border-radius:1px;min-width:24px;padding:3px 4px;line-height:1;text-align:center}
