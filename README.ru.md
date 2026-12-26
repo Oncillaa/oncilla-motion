@@ -1,4 +1,4 @@
-![Oncilla Motion — Oncilla Digital Archive, illustrative cover](docs/brand/cover.jpg)
+![Motion · ONCILLA Night Lab](docs/brand/cover.jpg)
 
 # Oncilla Motion
 

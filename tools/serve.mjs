@@ -10,11 +10,15 @@ const types = {
   ".js": "text/javascript;charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
   ".json": "application/json",
 };
 const files = new Set([
   "index.html",
   "studio.css",
+  "assets/rainline-hero.jpg",
+  "assets/rainline-loop.webp",
   "icon.svg",
   "sw.js",
   "src/model.mjs",

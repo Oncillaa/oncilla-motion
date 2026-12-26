@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
-  --bg: #101319;
-  --panel: #171b23;
-  --rim: #303744;
-  --sub: #a4aebe;
-  --dim: #8491a7;
-  --fg: #e8edf5;
-  --blue: #a9c7ff;
+  --bg: #0a1119;
+  --panel: #0f1923;
+  --rim: #344d59;
+  --sub: #94a9b5;
+  --dim: #94a9b5;
+  --fg: #edf4f5;
+  --blue: #a4d6e0;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   font:
     14px/1.45 -apple-system,
@@ -932,8 +932,8 @@ dialog::backdrop {
 
 /* Monolith Studio — neutral workspace; the scene retains its original colors. */
 :root {
-  --bg:#101113;--panel:#1a1b1e;--rim:#3e4045;--sub:#b1b3bb;--dim:#a1a1aa;
-  --fg:#f2efe9;--blue:#a9bbff;
+  --bg: #0a1119;--panel: #0f1923;--rim: #344d59;--sub: #94a9b5;--dim: #94a9b5;
+  --fg: #edf4f5;--blue: #a4d6e0;
 }
 body{background:var(--bg)}
 header{background:#151618;border-bottom-color:#46474d}
@@ -1030,4 +1030,39 @@ dialog{background:#222326;border-color:#5c5f68;border-radius:3px}
   .timeline-actions .keyadd { min-height: 36px; }
   .timeline-actions { gap: 3px; }
   .timeline-actions .keyadd { padding-inline: 5px; }
+}
+
+/* ONCILLA / Night Lab. Keep both layers in the viewport during scroll. */
+@media screen {
+  html { isolation: isolate; background: #0a1119; }
+  body { background: transparent; }
+  html::before, html::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -2;
+  }
+  html::before {
+    background:
+      linear-gradient(90deg, rgba(7, 13, 21, .87), rgba(7, 13, 21, .44)),
+      linear-gradient(0deg, rgba(5, 11, 18, .64), rgba(7, 13, 21, .03) 80%),
+      url("assets/rainline-hero.jpg") center / cover no-repeat;
+  }
+  html::after {
+    z-index: -1;
+    opacity: .94;
+    background: url("assets/rainline-loop.webp") center / 360px 240px repeat;
+  }
+  header {
+    background: rgba(9, 17, 26, .91);
+    border-color: rgba(158, 194, 212, .24);
+  }
+  .brand, .maker { color: #edf4f5; }
+  .brand small, .eyebrow { color: #a4d6e0; letter-spacing: .11em; }
+  .brand b, .brand strong, .brand h1 { letter-spacing: -.035em; }
+  :focus-visible { outline: 2px solid #d5faff; outline-offset: 3px; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  html::after { display: none; }
 }
